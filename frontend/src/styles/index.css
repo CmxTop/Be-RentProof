@@ -341,3 +341,143 @@ a {
     flex-direction: column;
   }
 }
+
+/* --- App pages (property setup, dashboards, profile) --- */
+
+.app-shell {
+  padding-top: 2rem;
+}
+
+.app-nav {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 1rem;
+  margin-bottom: 2rem;
+}
+
+.app-nav-brand {
+  font-family: 'Space Grotesk', sans-serif;
+  font-weight: 700;
+  font-size: 1.1rem;
+  color: var(--brand-deep);
+}
+
+.app-nav-links {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem 1.25rem;
+}
+
+.app-nav-link {
+  font-size: 0.9rem;
+  color: var(--muted);
+}
+
+.app-nav-link:hover,
+.app-nav-link.active {
+  color: var(--brand-deep);
+}
+
+.app-card {
+  background: var(--surface-strong);
+  border: 1px solid var(--line);
+  box-shadow: var(--shadow);
+  border-radius: 24px;
+  padding: 2rem;
+  max-width: 760px;
+}
+
+.app-card h1 {
+  font-family: 'Space Grotesk', sans-serif;
+  font-size: 1.8rem;
+  margin-top: 0;
+}
+
+.app-card form {
+  display: grid;
+  gap: 1.1rem;
+  margin-top: 1.5rem;
+}
+
+.app-card label {
+  display: grid;
+  gap: 0.4rem;
+  font-size: 0.9rem;
+  color: var(--muted);
+}
+
+.app-card input,
+.app-card select {
+  font: inherit;
+  padding: 0.7rem 0.85rem;
+  border-radius: 10px;
+  border: 1px solid var(--line);
+  background: white;
+  color: var(--text);
+}
+
+.app-card input:focus,
+.app-card select:focus {
+  outline: 2px solid var(--brand);
+  outline-offset: 1px;
+}
+
+.app-card button {
+  border: none;
+  cursor: pointer;
+  font: inherit;
+}
+
+.app-card button:disabled {
+  opacity: 0.6;
+  cursor: not-allowed;
+}
+
+.app-card form > button[type='submit'],
+.app-card button[type='button'] {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  border-radius: 999px;
+  padding: 0.85rem 1.4rem;
+  font-weight: 600;
+  background: var(--brand);
+  color: white;
+  justify-self: start;
+}
+
+.app-card p button[type='button'] {
+  background: none;
+  color: var(--brand-deep);
+  text-decoration: underline;
+  padding: 0;
+}
+
+.app-card [role='alert'] {
+  color: var(--warm);
+  font-size: 0.9rem;
+}
+
+.app-card table {
+  width: 100%;
+  margin-top: 1rem;
+  border-collapse: collapse;
+  font-size: 0.9rem;
+}
+
+.app-card th,
+.app-card td {
+  text-align: left;
+  padding: 0.6rem 0.5rem;
+  border-bottom: 1px solid var(--line);
+}
+
+.app-card th {
+  color: var(--muted);
+  font-weight: 500;
+  font-size: 0.8rem;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+}

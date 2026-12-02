@@ -1,3 +1,4 @@
+import { Link } from 'react-router-dom';
 import { SectionHeading } from '../components/SectionHeading';
 import { StatCard } from '../components/StatCard';
 import { TimelineStep } from '../components/TimelineStep';
@@ -15,6 +16,9 @@ export function LandingPage() {
             can trust.
           </p>
           <div className="hero-actions">
+            <Link to="/property/setup" className="button button-primary">
+              Register a property
+            </Link>
             <a href="#features" className="button button-secondary">
               Explore RentProof
             </a>
