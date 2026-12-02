@@ -1,5 +1,7 @@
 # RentProof 🏠
 
+[![CI](https://github.com/CmxTop/Be-RentProof/actions/workflows/ci.yml/badge.svg)](https://github.com/CmxTop/Be-RentProof/actions/workflows/ci.yml)
+
 **Your rent history, on-chain. Pay rent on Stellar, own your payment record, carry it anywhere.**
 
 ---
