@@ -2,6 +2,14 @@ import { Asset, BASE_FEE, Memo, Operation, TransactionBuilder } from '@stellar/s
 import { buildPropertyMemo } from '../lib/propertyCode';
 import { getHorizonServer, NETWORK_PASSPHRASE } from './horizon';
 
+/**
+ * Circle's official Stellar Testnet USDC issuer. Source:
+ * https://developers.circle.com/stablecoins/usdc-contract-addresses
+ * An account must establish a trustline to this issuer for USDC before it
+ * can send or receive it - see the README's Running Locally section.
+ */
+export const TESTNET_USDC_ISSUER = 'GBBD47IF6LWK7P7MDEVSCWR7DPUWV3NY3DTQEVFL4NAT4AQH3ZLLFLA5';
+
 export type PaymentInstruction = {
   sourceAccount: string;
   destination: string;

@@ -4,7 +4,7 @@ import { Router } from 'express';
 import { z } from 'zod';
 import { createDemoAccount } from '../stellar/accounts';
 import { NETWORK_PASSPHRASE, getHorizonServer } from '../stellar/horizon';
-import { buildPaymentTransactionXdr, submitSignedTransaction } from '../stellar/payments';
+import { TESTNET_USDC_ISSUER, buildPaymentTransactionXdr, submitSignedTransaction } from '../stellar/payments';
 
 const buildSchema = z.object({
   sourceAccount: z.string().min(1),
@@ -67,6 +67,7 @@ export const createPaymentsRouter = (db: Database.Database): Router => {
         asset: found.property.currency,
         amount: found.property.rent_amount,
         propertyCode: parsed.data.propertyCode,
+        assetIssuer: found.property.currency === 'USDC' ? TESTNET_USDC_ISSUER : undefined,
       });
       res.json({ xdr, networkPassphrase: NETWORK_PASSPHRASE });
     } catch (err) {

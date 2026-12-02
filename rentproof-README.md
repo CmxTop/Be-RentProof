@@ -144,9 +144,10 @@ npm run dev --workspace frontend
 Try the flow:
 
 1. Go to `/property/setup`, connect a Stellar wallet address, and register a property. **The landlord's wallet address must already exist on Testnet** (e.g. a Freighter Testnet account, or one funded via [Friendbot](https://friendbot.stellar.org/)) — Stellar payment operations require the destination account to exist.
+   - If you register the property with **USDC**, both the landlord and tenant accounts also need a **trustline** to the [Testnet USDC issuer](https://developers.circle.com/stablecoins/usdc-contract-addresses) (`GBBD47IF6LWK7P7MDEVSCWR7DPUWV3NY3DTQEVFL4NAT4AQH3ZLLFLA5`) before either side can hold or receive it — add the asset in Freighter, or see Circle's [trustline quickstart](https://developers.circle.com/stablecoins/quickstarts/setup-usdc-trustline-stellar). Pick **XLM** to skip this step entirely.
 2. Copy the generated property code.
 3. Go to `/tenant`, link to the property with that code.
-4. Pay with Freighter (Testnet), or use the "pay with a demo Testnet account" fallback if you don't have the extension installed.
+4. Pay with Freighter (Testnet), or use the "pay with a demo Testnet account" fallback if you don't have the extension installed — the demo fallback always pays a small fixed amount in XLM (Friendbot doesn't grant a USDC trustline), regardless of the property's configured currency.
 5. Open `/profile/:propertyCode` — the payment appears once the backend's Horizon poller indexes it (a few seconds).
 
 Run backend tests with `npm run test --workspace backend`.
