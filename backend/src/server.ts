@@ -8,8 +8,14 @@ import { createPropertiesRouter } from './routes/properties';
 import { createTenantsRouter } from './routes/tenants';
 import { startPaymentPoller } from './stellar/poller';
 
-export const createServer = () => {
-  const db = createDatabaseClient();
+export type CreateServerOptions = {
+  dbPath?: string;
+  /** Disabled in tests: polling hits live Horizon on an interval, which tests shouldn't depend on. */
+  startPoller?: boolean;
+};
+
+export const createServer = (options: CreateServerOptions = {}) => {
+  const db = createDatabaseClient({ filePath: options.dbPath });
 
   const app = express();
   app.use(cors());
@@ -23,7 +29,9 @@ export const createServer = () => {
 
   app.get('/health', (_req, res) => res.json({ status: 'ok' }));
 
-  startPaymentPoller(db);
+  if (options.startPoller ?? true) {
+    startPaymentPoller(db);
+  }
 
   return app;
 };
