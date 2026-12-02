@@ -16,6 +16,10 @@ jobs:
           node-version: 20
           cache: npm
       - run: npm ci
+      # better-sqlite3's prebuilt binary has been observed to SIGSEGV on
+      # GitHub-hosted runners; rebuilding from source against this exact
+      # runner avoids a prebuilt-binary mismatch.
+      - run: npm rebuild better-sqlite3 --build-from-source
       - run: npm run typecheck --workspace backend
       - run: npm run test --workspace backend
 
