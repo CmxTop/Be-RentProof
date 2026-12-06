@@ -1,8 +1,9 @@
 import { FormEvent, useState } from 'react';
+import { useLandlordSession } from '../hooks/useLandlordSession';
 import { api } from '../lib/api';
 
 export function PropertySetup() {
-  const [walletAddress, setWalletAddress] = useState('');
+  const { session, connecting, error: connectError, connect, disconnect } = useLandlordSession();
   const [address, setAddress] = useState('');
   const [rentAmount, setRentAmount] = useState('');
   const [currency, setCurrency] = useState<'USDC' | 'XLM'>('USDC');
@@ -16,14 +17,7 @@ export function PropertySetup() {
     setError(null);
     setSubmitting(true);
     try {
-      const landlord = await api.createLandlord(walletAddress);
-      const property = await api.createProperty({
-        landlordId: landlord.id,
-        address,
-        rentAmount,
-        currency,
-        dueDay,
-      });
+      const property = await api.createProperty({ address, rentAmount, currency, dueDay });
       setPropertyCode(property.propertyCode);
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Something went wrong');
@@ -31,6 +25,19 @@ export function PropertySetup() {
       setSubmitting(false);
     }
   };
+
+  if (!session) {
+    return (
+      <section>
+        <h1>Property Setup</h1>
+        <p>Connect your Stellar wallet to register a property. You'll sign a message with Freighter to prove you own it - no transaction, no funds involved.</p>
+        <button type="button" onClick={connect} disabled={connecting}>
+          {connecting ? 'Connecting…' : 'Connect Wallet'}
+        </button>
+        {connectError && <p role="alert">{connectError}</p>}
+      </section>
+    );
+  }
 
   if (propertyCode) {
     return (
@@ -47,11 +54,13 @@ export function PropertySetup() {
   return (
     <section>
       <h1>Property Setup</h1>
+      <p>
+        Connected as <code>{session.walletAddress}</code>.{' '}
+        <button type="button" onClick={disconnect}>
+          Disconnect
+        </button>
+      </p>
       <form onSubmit={handleSubmit}>
-        <label>
-          Your Stellar wallet address
-          <input value={walletAddress} onChange={(e) => setWalletAddress(e.target.value)} required />
-        </label>
         <label>
           Property address
           <input value={address} onChange={(e) => setAddress(e.target.value)} required />

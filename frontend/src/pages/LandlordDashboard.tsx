@@ -1,40 +1,51 @@
-import { FormEvent, useState } from 'react';
+import { useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
+import { useLandlordSession } from '../hooks/useLandlordSession';
 import { api, PropertyWithPaymentCount } from '../lib/api';
 
 export function LandlordDashboard() {
-  const [walletAddress, setWalletAddress] = useState('');
+  const { session, connecting, error: connectError, connect, disconnect } = useLandlordSession();
   const [properties, setProperties] = useState<PropertyWithPaymentCount[] | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [loading, setLoading] = useState(false);
 
-  const handleSubmit = async (event: FormEvent) => {
-    event.preventDefault();
+  useEffect(() => {
+    if (!session) {
+      setProperties(null);
+      return;
+    }
     setError(null);
     setLoading(true);
-    try {
-      const landlord = await api.createLandlord(walletAddress);
-      const rows = await api.listProperties(landlord.id);
-      setProperties(rows);
-    } catch (err) {
-      setError(err instanceof Error ? err.message : 'Something went wrong');
-    } finally {
-      setLoading(false);
-    }
-  };
+    api
+      .listMyProperties()
+      .then(setProperties)
+      .catch((err) => setError(err instanceof Error ? err.message : 'Something went wrong'))
+      .finally(() => setLoading(false));
+  }, [session]);
+
+  if (!session) {
+    return (
+      <section>
+        <h1>Landlord Dashboard</h1>
+        <p>Connect your Stellar wallet to see your properties and the payments they've received.</p>
+        <button type="button" onClick={connect} disabled={connecting}>
+          {connecting ? 'Connecting…' : 'Connect Wallet'}
+        </button>
+        {connectError && <p role="alert">{connectError}</p>}
+      </section>
+    );
+  }
 
   return (
     <section>
       <h1>Landlord Dashboard</h1>
-      <form onSubmit={handleSubmit}>
-        <label>
-          Your Stellar wallet address
-          <input value={walletAddress} onChange={(e) => setWalletAddress(e.target.value)} required />
-        </label>
-        <button type="submit" disabled={loading}>
-          {loading ? 'Loading…' : 'View my properties'}
+      <p>
+        Connected as <code>{session.walletAddress}</code>.{' '}
+        <button type="button" onClick={disconnect}>
+          Disconnect
         </button>
-      </form>
+      </p>
+      {loading && <p>Loading…</p>}
       {error && <p role="alert">{error}</p>}
 
       {properties && (
