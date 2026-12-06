@@ -2,10 +2,10 @@ import { Router } from 'express';
 import type Database from 'better-sqlite3';
 import { randomUUID } from 'node:crypto';
 import { z } from 'zod';
+import { requireAuth } from '../middleware/requireAuth';
 import { generatePropertyCode } from '../lib/propertyCode';
 
 const createPropertySchema = z.object({
-  landlordId: z.string().min(1),
   address: z.string().min(1),
   rentAmount: z.string().min(1),
   currency: z.enum(['USDC', 'XLM']),
@@ -15,14 +15,18 @@ const createPropertySchema = z.object({
 export const createPropertiesRouter = (db: Database.Database): Router => {
   const router = Router();
 
-  router.post('/', (req, res) => {
+  // Auth-gated: landlordId always comes from the verified session, never
+  // from the request body, so a property can only ever be registered
+  // under the wallet that actually signed in.
+  router.post('/', requireAuth, (req, res) => {
     const parsed = createPropertySchema.safeParse(req.body);
     if (!parsed.success) {
       res.status(400).json({ error: parsed.error.flatten() });
       return;
     }
 
-    const { landlordId, address, rentAmount, currency, dueDay } = parsed.data;
+    const { address, rentAmount, currency, dueDay } = parsed.data;
+    const landlordId = req.landlord!.id;
 
     let propertyCode = generatePropertyCode();
     const existing = db.prepare('SELECT 1 FROM properties WHERE property_code = ?');
@@ -39,22 +43,25 @@ export const createPropertiesRouter = (db: Database.Database): Router => {
     res.status(201).json({ id, propertyCode, address, rentAmount, currency, dueDay });
   });
 
-  router.get('/', (req, res) => {
-    const landlordId = typeof req.query.landlordId === 'string' ? req.query.landlordId : undefined;
+  // Auth-gated: always "my properties" - there is no legitimate case for
+  // listing another landlord's properties/payment counts by id.
+  router.get('/', requireAuth, (req, res) => {
+    const rows = db
+      .prepare(
+        `SELECT p.*, COUNT(rp.id) AS payment_count
+         FROM properties p
+         LEFT JOIN rent_payments rp ON rp.property_id = p.id
+         WHERE p.landlord_id = ?
+         GROUP BY p.id
+         ORDER BY p.created_at DESC`,
+      )
+      .all(req.landlord!.id);
 
-    const query = `
-      SELECT p.*, COUNT(rp.id) AS payment_count
-      FROM properties p
-      LEFT JOIN rent_payments rp ON rp.property_id = p.id
-      ${landlordId ? 'WHERE p.landlord_id = ?' : ''}
-      GROUP BY p.id
-      ORDER BY p.created_at DESC
-    `;
-
-    const rows = landlordId ? db.prepare(query).all(landlordId) : db.prepare(query).all();
     res.json(rows);
   });
 
+  // Public: the whole point of a property code is that anyone holding it
+  // can look up the property to link as a tenant.
   router.get('/:propertyCode', (req, res) => {
     const row = db.prepare('SELECT * FROM properties WHERE property_code = ?').get(req.params.propertyCode);
     if (!row) {

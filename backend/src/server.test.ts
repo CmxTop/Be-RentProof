@@ -1,7 +1,9 @@
+import { Keypair } from '@stellar/stellar-sdk';
 import { randomUUID } from 'node:crypto';
 import { existsSync, mkdirSync, rmSync } from 'node:fs';
 import type { Server } from 'node:http';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { hashStellarMessage } from './lib/stellarMessage';
 import { createServer } from './server';
 
 const TEST_DATA_DIR = 'data/test';
@@ -44,6 +46,19 @@ const postJson = (path: string, body: unknown) =>
 
 const json = (res: Response): Promise<any> => res.json();
 
+/** Simulates a real wallet signing in: challenge -> SEP-53 sign -> verify. */
+const signInAsLandlord = async (
+  keypair: Keypair,
+): Promise<{ token: string; landlordId: string; walletAddress: string }> => {
+  const challengeRes = await postJson('/api/auth/challenge', { walletAddress: keypair.publicKey() });
+  const { message } = await json(challengeRes);
+  const signature = Buffer.from(keypair.sign(hashStellarMessage(message))).toString('base64');
+  const verifyRes = await postJson('/api/auth/verify', { walletAddress: keypair.publicKey(), signature });
+  return json(verifyRes);
+};
+
+const authHeader = (token: string) => ({ Authorization: `Bearer ${token}` });
+
 describe('GET /health', () => {
   it('reports ok', async () => {
     const res = await fetch(`${baseUrl}/health`);
@@ -52,17 +67,54 @@ describe('GET /health', () => {
   });
 });
 
-describe('landlord lookup is idempotent by wallet', () => {
-  it('returns the same landlord id for the same wallet address across calls', async () => {
-    const first = await postJson('/api/landlords', { walletAddress: 'GSAME_WALLET' });
-    const second = await postJson('/api/landlords', { walletAddress: 'GSAME_WALLET' });
+describe('wallet-signature auth', () => {
+  it('signs in a wallet via challenge/verify and returns a usable session', async () => {
+    const keypair = Keypair.random();
+    const session = await signInAsLandlord(keypair);
 
-    expect(first.status).toBe(201);
-    expect(second.status).toBe(200);
+    expect(session.walletAddress).toBe(keypair.publicKey());
+    expect(session.token).toBeTruthy();
+  });
 
-    const firstBody = await json(first);
-    const secondBody = await json(second);
-    expect(secondBody.id).toBe(firstBody.id);
+  it('returns the same landlord id for the same wallet across separate sign-ins', async () => {
+    const keypair = Keypair.random();
+    const first = await signInAsLandlord(keypair);
+    const second = await signInAsLandlord(keypair);
+
+    expect(second.landlordId).toBe(first.landlordId);
+  });
+
+  it('rejects verify with a signature from the wrong keypair', async () => {
+    const keypair = Keypair.random();
+    const impostor = Keypair.random();
+
+    const challengeRes = await postJson('/api/auth/challenge', { walletAddress: keypair.publicKey() });
+    const { message } = await json(challengeRes);
+    const signature = Buffer.from(impostor.sign(hashStellarMessage(message))).toString('base64');
+
+    const verifyRes = await postJson('/api/auth/verify', { walletAddress: keypair.publicKey(), signature });
+    expect(verifyRes.status).toBe(401);
+  });
+
+  it('rejects verify with no pending challenge', async () => {
+    const keypair = Keypair.random();
+    const signature = Buffer.from(keypair.sign(hashStellarMessage('never requested'))).toString('base64');
+
+    const verifyRes = await postJson('/api/auth/verify', { walletAddress: keypair.publicKey(), signature });
+    expect(verifyRes.status).toBe(400);
+  });
+
+  it('rejects a challenge replayed a second time', async () => {
+    const keypair = Keypair.random();
+    const challengeRes = await postJson('/api/auth/challenge', { walletAddress: keypair.publicKey() });
+    const { message } = await json(challengeRes);
+    const signature = Buffer.from(keypair.sign(hashStellarMessage(message))).toString('base64');
+
+    const first = await postJson('/api/auth/verify', { walletAddress: keypair.publicKey(), signature });
+    const second = await postJson('/api/auth/verify', { walletAddress: keypair.publicKey(), signature });
+
+    expect(first.status).toBe(200);
+    expect(second.status).toBe(400);
   });
 });
 
@@ -89,23 +141,20 @@ describe('invalid property codes', () => {
   });
 });
 
-describe('property registration end-to-end', () => {
-  it('creates a landlord, registers a property, and lists it with a zero payment count', async () => {
-    const landlordRes = await postJson('/api/landlords', { walletAddress: `GWALLET_${randomUUID()}` });
-    const { id: landlordId } = await json(landlordRes);
+describe('property registration end-to-end (auth-gated)', () => {
+  it('registers a property for the signed-in wallet and lists it with a zero payment count', async () => {
+    const landlord = await signInAsLandlord(Keypair.random());
 
-    const propertyRes = await postJson('/api/properties', {
-      landlordId,
-      address: '1 Test St',
-      rentAmount: '100',
-      currency: 'XLM',
-      dueDay: 1,
+    const propertyRes = await fetch(`${baseUrl}/api/properties`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', ...authHeader(landlord.token) },
+      body: JSON.stringify({ address: '1 Test St', rentAmount: '100', currency: 'XLM', dueDay: 1 }),
     });
     expect(propertyRes.status).toBe(201);
     const property = await json(propertyRes);
     expect(property.propertyCode).toHaveLength(6);
 
-    const listRes = await fetch(`${baseUrl}/api/properties?landlordId=${landlordId}`);
+    const listRes = await fetch(`${baseUrl}/api/properties`, { headers: authHeader(landlord.token) });
     const list = await json(listRes);
     expect(list).toHaveLength(1);
     expect(list[0].payment_count).toBe(0);
@@ -116,14 +165,46 @@ describe('property registration end-to-end', () => {
     expect(profile.payments).toEqual([]);
   });
 
-  it('rejects a property creation for a landlord that does not exist', async () => {
-    const res = await postJson('/api/properties', {
-      landlordId: randomUUID(),
-      address: '2 Test St',
+  it('ignores a landlordId supplied in the body - the session always wins', async () => {
+    const real = await signInAsLandlord(Keypair.random());
+    const someoneElse = await signInAsLandlord(Keypair.random());
+
+    const propertyRes = await fetch(`${baseUrl}/api/properties`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', ...authHeader(real.token) },
+      body: JSON.stringify({
+        landlordId: someoneElse.landlordId,
+        address: '2 Test St',
+        rentAmount: '100',
+        currency: 'XLM',
+        dueDay: 1,
+      }),
+    });
+    expect(propertyRes.status).toBe(201);
+
+    const myList = await json(await fetch(`${baseUrl}/api/properties`, { headers: authHeader(real.token) }));
+    const theirList = await json(
+      await fetch(`${baseUrl}/api/properties`, { headers: authHeader(someoneElse.token) }),
+    );
+    expect(myList).toHaveLength(1);
+    expect(theirList).toHaveLength(0);
+  });
+
+  it('401s creating or listing properties without a session', async () => {
+    const createRes = await postJson('/api/properties', {
+      address: '3 Test St',
       rentAmount: '100',
       currency: 'XLM',
       dueDay: 1,
     });
-    expect(res.status).toBe(500);
+    expect(createRes.status).toBe(401);
+
+    const listRes = await fetch(`${baseUrl}/api/properties`);
+    expect(listRes.status).toBe(401);
+  });
+
+  it('401s with a garbage bearer token', async () => {
+    const res = await fetch(`${baseUrl}/api/properties`, { headers: authHeader('not-a-real-token') });
+    expect(res.status).toBe(401);
   });
 });

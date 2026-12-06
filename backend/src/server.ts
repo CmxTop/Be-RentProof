@@ -1,7 +1,7 @@
 import cors from 'cors';
 import express from 'express';
 import { createDatabaseClient } from './db/client';
-import { createLandlordsRouter } from './routes/landlords';
+import { createAuthRouter } from './routes/auth';
 import { createPaymentsRouter } from './routes/payments';
 import { createProfileRouter } from './routes/profile';
 import { createPropertiesRouter } from './routes/properties';
@@ -21,7 +21,7 @@ export const createServer = (options: CreateServerOptions = {}) => {
   app.use(cors());
   app.use(express.json());
 
-  app.use('/api/landlords', createLandlordsRouter(db));
+  app.use('/api/auth', createAuthRouter(db));
   app.use('/api/properties', createPropertiesRouter(db));
   app.use('/api/tenants', createTenantsRouter(db));
   app.use('/api/profile', createProfileRouter(db));
