@@ -97,12 +97,12 @@ RentProff/
 
 - The MVP flow described above is implemented end-to-end against the Stellar Testnet: property registration, tenant linking by code, Stellar payment with memo tagging (via Freighter, or a labeled demo-mode Testnet account for trying the flow without the extension), a Horizon-backed indexing poller, and real data on both dashboards and the public Rent History Profile page.
 - The off-chain store is SQLite rather than PostgreSQL for MVP simplicity. The schema (`backend/src/db/schema.ts`) is plain relational SQL with no SQLite-specific features, so moving to PostgreSQL is a localized change to the DB client, not a data-model rewrite.
-- There is no auth layer yet — "login" is just supplying a Stellar wallet address, which is sufficient for a public, wallet-identified rent history product but will need real wallet-signature verification before any sensitive write path is exposed beyond a local demo.
+- Landlord actions (registering a property, viewing the landlord dashboard) require proof of wallet ownership: a challenge/response signed per SEP-0053 ("Stellar Signed Message"), verified server-side against the claimed wallet's public key, exchanged for a short-lived session token. `landlordId` is never trusted from a request body — it's always derived from the verified session. Tenant linking-by-code and paying stay unauthenticated by design; the property code itself is the intended access control there, and a wallet-connect step would add friction with no real security benefit.
+- Sessions are stateless HMAC-signed tokens, not a DB-backed session table — simple for an MVP, at the cost of every session invalidating on a backend restart (reconnecting is a two-click action, so this is an accepted tradeoff, not a bug).
 - Horizon indexing is a simple interval poller, not a stream — fine at MVP scale, worth revisiting for latency at real scale.
 
 ## Next Build Steps
 
-- verify wallet ownership via a signed challenge instead of a freely-typed address, before this goes beyond a demo
 - move off-chain storage from SQLite to PostgreSQL for concurrent/production use
 - replace interval polling with Horizon's streaming (SSE) API for near-instant indexing
 - late payment detection/flagging and reminder notifications

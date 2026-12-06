@@ -123,7 +123,8 @@ RentProof uses Stellar's **memo field** to tag each payment with a property iden
 | Frontend | TypeScript + React + Vite, react-router |
 | Backend | Node.js + Express + Stellar SDK |
 | Database | SQLite for MVP simplicity (off-chain metadata only; schema is plain relational SQL, portable to PostgreSQL for production) |
-| Signing | Freighter wallet extension; a Testnet demo-account fallback is available for trying the flow without installing it |
+| Signing | Freighter wallet extension; a Testnet demo-account fallback is available for the tenant payment step only (not for landlord auth) |
+| Landlord auth | Wallet-signature challenge (SEP-0053 message signing) — no passwords, no freely-typed wallet addresses for anything that writes data |
 | History Profile | Public client-rendered page — no login required to view |
 
 ---
@@ -145,7 +146,7 @@ npm run dev --workspace frontend
 
 Try the flow:
 
-1. Go to `/property/setup`, connect a Stellar wallet address, and register a property. **The landlord's wallet address must already exist on Testnet** (e.g. a Freighter Testnet account, or one funded via [Friendbot](https://friendbot.stellar.org/)) — Stellar payment operations require the destination account to exist.
+1. Go to `/property/setup` and click **Connect Wallet** — this requires the [Freighter](https://www.freighter.app/) browser extension set to Testnet. You'll sign a plain text message (no transaction, no funds moved) proving you control that wallet; the backend verifies the signature before letting you register anything under it. There's no demo-mode shortcut for this step by design — faking wallet ownership would defeat the point. Once connected, register a property. **The landlord's wallet address must already exist on Testnet** (e.g. funded via [Friendbot](https://friendbot.stellar.org/)) — Stellar payment operations require the destination account to exist.
    - If you register the property with **USDC**, both the landlord and tenant accounts also need a **trustline** to the [Testnet USDC issuer](https://developers.circle.com/stablecoins/usdc-contract-addresses) (`GBBD47IF6LWK7P7MDEVSCWR7DPUWV3NY3DTQEVFL4NAT4AQH3ZLLFLA5`) before either side can hold or receive it — add the asset in Freighter, or see Circle's [trustline quickstart](https://developers.circle.com/stablecoins/quickstarts/setup-usdc-trustline-stellar). Pick **XLM** to skip this step entirely.
 2. Copy the generated property code.
 3. Go to `/tenant`, link to the property with that code.
