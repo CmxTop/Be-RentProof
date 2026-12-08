@@ -151,7 +151,7 @@ Try the flow:
 2. Copy the generated property code.
 3. Go to `/tenant`, link to the property with that code.
 4. Pay with Freighter (Testnet), or use the "pay with a demo Testnet account" fallback if you don't have the extension installed — the demo fallback always pays a small fixed amount in XLM (Friendbot doesn't grant a USDC trustline), regardless of the property's configured currency.
-5. Open `/profile/:propertyCode` — the payment appears once the backend's Horizon poller indexes it (a few seconds).
+5. Open `/profile/:propertyCode` — the payment appears within a second or two, once the backend's live Horizon stream picks it up.
 
 Run backend tests with `npm run test --workspace backend`.
 
@@ -181,7 +181,7 @@ rentproof/
 │   │   │   ├── horizon.ts               # Shared Testnet Horizon client
 │   │   │   ├── payments.ts              # Build/submit payment transactions
 │   │   │   ├── history.ts               # Reconstruct history from Horizon
-│   │   │   ├── poller.ts                # Interval Horizon indexer
+│   │   │   ├── liveIndexer.ts            # Live Horizon stream per landlord wallet
 │   │   │   └── accounts.ts              # Demo-mode Testnet account helper
 │   │   └── routes/
 │   │       ├── landlords.ts
