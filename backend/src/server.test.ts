@@ -15,7 +15,7 @@ let baseUrl: string;
 beforeAll(async () => {
   if (!existsSync(TEST_DATA_DIR)) mkdirSync(TEST_DATA_DIR, { recursive: true });
 
-  const app = createServer({ dbPath, startPoller: false });
+  const app = createServer({ dbPath, startIndexer: false });
   await new Promise<void>((resolve) => {
     server = app.listen(0, () => resolve());
   });

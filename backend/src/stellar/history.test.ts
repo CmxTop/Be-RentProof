@@ -1,6 +1,9 @@
-import { describe, expect, it } from 'vitest';
+import Database from 'better-sqlite3';
+import { randomUUID } from 'node:crypto';
+import { beforeEach, describe, expect, it } from 'vitest';
+import { runMigrations } from '../db/schema';
 import type { HorizonPayment } from './horizon';
-import { reconstructHistory } from './history';
+import { insertMatchingPayments, reconstructHistory } from './history';
 
 const basePayment = (overrides: Partial<HorizonPayment>): HorizonPayment => ({
   id: '1',
@@ -46,5 +49,48 @@ describe('reconstructHistory', () => {
     const payments = [basePayment({ assetType: 'native', assetCode: undefined })];
     const result = reconstructHistory(payments, '7K3QXN');
     expect(result[0].asset).toBe('XLM');
+  });
+});
+
+describe('insertMatchingPayments', () => {
+  let db: Database.Database;
+  let property: { id: string; landlord_id: string; property_code: string };
+
+  beforeEach(() => {
+    db = new Database(':memory:');
+    runMigrations(db);
+
+    const landlordId = randomUUID();
+    db.prepare('INSERT INTO landlords (id, wallet_address) VALUES (?, ?)').run(landlordId, 'GLANDLORD');
+
+    const propertyId = randomUUID();
+    db.prepare(
+      `INSERT INTO properties (id, landlord_id, property_code, address, rent_amount, currency, due_day)
+       VALUES (?, ?, ?, ?, ?, ?, ?)`,
+    ).run(propertyId, landlordId, '7K3QXN', '1 Test St', '100', 'XLM', 1);
+
+    property = { id: propertyId, landlord_id: landlordId, property_code: '7K3QXN' };
+  });
+
+  it('inserts a matching payment', () => {
+    const inserted = insertMatchingPayments(db, property, [basePayment({})]);
+    expect(inserted).toBe(1);
+
+    const rows = db.prepare('SELECT * FROM rent_payments WHERE property_id = ?').all(property.id);
+    expect(rows).toHaveLength(1);
+  });
+
+  it('is idempotent when the same payment is delivered twice (e.g. backfill then stream)', () => {
+    insertMatchingPayments(db, property, [basePayment({})]);
+    const secondInsert = insertMatchingPayments(db, property, [basePayment({})]);
+
+    expect(secondInsert).toBe(0);
+    const rows = db.prepare('SELECT * FROM rent_payments WHERE property_id = ?').all(property.id);
+    expect(rows).toHaveLength(1);
+  });
+
+  it('does not insert a payment for a different property code', () => {
+    const inserted = insertMatchingPayments(db, property, [basePayment({ memo: 'RP:OTHER1' })]);
+    expect(inserted).toBe(0);
   });
 });

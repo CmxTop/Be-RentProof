@@ -43,20 +43,16 @@ type LandlordRow = {
 };
 
 /**
- * Indexes any new on-chain payments for a property into the local DB.
- * Idempotent: transaction_hash is unique, so re-running is safe.
+ * Idempotent upsert of whatever raw Horizon payments match a property's
+ * memo (transaction_hash is unique, so re-running/re-delivering the same
+ * payment is always safe). Shared by the one-time REST backfill and the
+ * live Horizon stream, so both paths match payments identically.
  */
-export const indexPropertyPayments = async (
+export const insertMatchingPayments = (
   db: Database.Database,
   property: PropertyRow,
-): Promise<number> => {
-  const landlord = db
-    .prepare('SELECT wallet_address FROM landlords WHERE id = ?')
-    .get(property.landlord_id) as LandlordRow | undefined;
-
-  if (!landlord) return 0;
-
-  const rawPayments = await fetchAccountPayments(landlord.wallet_address);
+  rawPayments: HorizonPayment[],
+): number => {
   const matches = reconstructHistory(rawPayments, property.property_code);
 
   const insert = db.prepare(
@@ -80,4 +76,23 @@ export const indexPropertyPayments = async (
   }
 
   return inserted;
+};
+
+/**
+ * One-time REST backfill of a property's existing on-chain payments -
+ * used when a landlord's wallet is first seen, before its live stream
+ * (which only covers payments going forward) takes over.
+ */
+export const indexPropertyPayments = async (
+  db: Database.Database,
+  property: PropertyRow,
+): Promise<number> => {
+  const landlord = db
+    .prepare('SELECT wallet_address FROM landlords WHERE id = ?')
+    .get(property.landlord_id) as LandlordRow | undefined;
+
+  if (!landlord) return 0;
+
+  const rawPayments = await fetchAccountPayments(landlord.wallet_address);
+  return insertMatchingPayments(db, property, rawPayments);
 };

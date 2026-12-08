@@ -6,12 +6,12 @@ import { createPaymentsRouter } from './routes/payments';
 import { createProfileRouter } from './routes/profile';
 import { createPropertiesRouter } from './routes/properties';
 import { createTenantsRouter } from './routes/tenants';
-import { startPaymentPoller } from './stellar/poller';
+import { startLiveIndexer } from './stellar/liveIndexer';
 
 export type CreateServerOptions = {
   dbPath?: string;
-  /** Disabled in tests: polling hits live Horizon on an interval, which tests shouldn't depend on. */
-  startPoller?: boolean;
+  /** Disabled in tests: the live indexer opens real Horizon connections, which tests shouldn't depend on. */
+  startIndexer?: boolean;
 };
 
 export const createServer = (options: CreateServerOptions = {}) => {
@@ -29,8 +29,8 @@ export const createServer = (options: CreateServerOptions = {}) => {
 
   app.get('/health', (_req, res) => res.json({ status: 'ok' }));
 
-  if (options.startPoller ?? true) {
-    startPaymentPoller(db);
+  if (options.startIndexer ?? true) {
+    startLiveIndexer(db);
   }
 
   return app;
