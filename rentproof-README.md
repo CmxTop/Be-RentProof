@@ -36,9 +36,9 @@ RentProof is a simple web app where every rent payment goes through Stellar — 
 2. A tenant links to the property using a unique property code
 3. The tenant pays rent monthly through RentProof via USDC or XLM on Stellar
 4. Every payment is recorded on-chain — timestamped, immutable, tied to the property
-5. After a few months, the tenant has a **Rent History Profile**: a shareable public link showing their complete, verified payment record
+5. After a few months, the tenant has a **Rent History Profile** for that property: a shareable public link showing their complete, verified payment record for that rental
 
-When applying for a new apartment, the tenant shares that link. The new landlord clicks it, sees the full history, and can verify every single transaction directly on the Stellar blockchain. No middleman. No document forgery possible. No need to call the previous landlord.
+When applying for a new apartment, the tenant shares that link (or, across past rentals, several links — one per property). The new landlord clicks through, sees the full history, and can verify every single transaction directly on the Stellar blockchain. No middleman. No document forgery possible. No need to call the previous landlord.
 
 ---
 
@@ -47,22 +47,18 @@ When applying for a new apartment, the tenant shares that link. The new landlord
 **This is the product. Everything else exists to generate it.**
 
 ```
-Tenant: J. Rivera
+Property code: WD8PY2
 ──────────────────────────────────────────────────
-
-Property: Unit 14B, Riverside Apartments
-Period:   Jan 2024 – Dec 2024 (12 months)
-Status:   ✅ All 12 payments made on time
-
-Property: Unit 3, Harbor View Close
-Period:   Jan 2025 – Present (16 months)
-Status:   ✅ All 16 payments made on time
-
+ Date        Amount   Asset   Status      Tx
+ 2025-01-05  500      USDC    confirmed   View →
+ 2025-02-05  500      USDC    confirmed   View →
+ 2025-03-05  500      USDC    confirmed   View →
+ ...
 ──────────────────────────────────────────────────
-Verified on Stellar · View transactions on Explorer →
+Every row links straight to the Stellar transaction.
 ```
 
-A tenant who has paid reliably for two years can walk into any rental negotiation with this link and immediately change the dynamic. Instead of begging a landlord to trust them, they have proof. The landlord can reduce the upfront requirement. The tenant gets a fair shot.
+Each property a tenant pays rent on through RentProof gets its own verifiable profile link: every on-chain payment for that property, in order, each one checkable against the Stellar ledger itself. A tenant who has paid reliably for two years can walk into any rental negotiation with that link (or, having rented through RentProof before, more than one) and immediately change the dynamic. Instead of begging a landlord to trust them, they have proof. The landlord can reduce the upfront requirement. The tenant gets a fair shot.
 
 **This is what a rental credit system looks like when it's built on a public blockchain instead of a private database.**
 
@@ -90,9 +86,9 @@ A tenant's Rent History Profile is only worth sharing if it can't be faked. Stel
 | Tenant Linking | Tenants connect to a property via a shareable property code. |
 | Monthly Rent Payment | Tenants pay via USDC/XLM. Payment goes directly to landlord's wallet. |
 | On-chain Receipt | Every payment logged on Stellar with timestamp, amount, and property reference. |
-| Rent History Profile | Public, shareable page showing verified payment history across all properties. |
+| Rent History Profile | Public, shareable page listing a property's verified on-chain payments, each linking to its Stellar transaction. |
 | Landlord Dashboard | Payment status per property at a glance. |
-| Tenant Dashboard | Full payment history across all past and current rentals. |
+| Tenant Dashboard | Link to a property by code and pay rent on Stellar from there. |
 
 ---
 
@@ -110,7 +106,7 @@ Tenant → RentProof App → Stellar Payment (USDC/XLM) → Landlord Wallet
                     Tenant shares profile link with next landlord
 ```
 
-RentProof uses Stellar's **memo field** to tag each payment with a property identifier. The payment record on-chain is self-describing — even without RentProof's database, anyone can reconstruct a tenant's full history directly from the Stellar ledger.
+RentProof uses Stellar's **memo field** to tag each payment with a property identifier. The payment record on-chain is self-describing — even without RentProof's database, anyone can reconstruct a property's full payment history directly from the Stellar ledger.
 
 ---
 
@@ -177,14 +173,18 @@ rentproof/
 │   │   ├── db/
 │   │   │   ├── schema.ts                # SQLite table definitions
 │   │   │   └── client.ts
+│   │   ├── lib/
+│   │   │   └── stellarMessage.ts        # SEP-53 signature verification
+│   │   ├── middleware/
+│   │   │   └── requireAuth.ts           # Bearer session token -> req.landlord
 │   │   ├── stellar/
 │   │   │   ├── horizon.ts               # Shared Testnet Horizon client
 │   │   │   ├── payments.ts              # Build/submit payment transactions
 │   │   │   ├── history.ts               # Reconstruct history from Horizon
-│   │   │   ├── liveIndexer.ts            # Live Horizon stream per landlord wallet
+│   │   │   ├── liveIndexer.ts           # Live Horizon stream per landlord wallet
 │   │   │   └── accounts.ts              # Demo-mode Testnet account helper
 │   │   └── routes/
-│   │       ├── landlords.ts
+│   │       ├── auth.ts                  # Wallet-signature challenge/verify
 │   │       ├── properties.ts
 │   │       ├── tenants.ts
 │   │       ├── payments.ts
@@ -205,6 +205,7 @@ rentproof/
 - [x] Tenant dashboard
 - [x] Public Rent History Profile page
 - [x] Landlord dashboard
+- [ ] Multi-property tenant linking with an aggregated, cross-property Rent History Profile
 - [ ] Mainnet support
 - [ ] Late payment detection and flagging
 - [ ] WhatsApp/SMS rent reminders

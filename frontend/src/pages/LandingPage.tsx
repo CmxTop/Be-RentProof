@@ -32,18 +32,18 @@ export function LandingPage() {
           </div>
           <div className="receipt-card">
             <p className="receipt-label">Rent History Profile</p>
-            <h2>J. Rivera</h2>
+            <h2>Unit 3, Harbor View Close</h2>
             <div className="receipt-row">
-              <span>Unit 14B, Riverside Apartments</span>
-              <strong>12/12 paid</strong>
+              <span>Feb 2025</span>
+              <strong>500 USDC · Paid</strong>
             </div>
             <div className="receipt-row">
-              <span>Unit 3, Harbor View Close</span>
-              <strong>16/16 paid</strong>
+              <span>Mar 2025</span>
+              <strong>500 USDC · Paid</strong>
             </div>
             <div className="receipt-footer">
               <span>Verified on Stellar</span>
-              <span>Updated April 2026</span>
+              <span>16 payments</span>
             </div>
           </div>
         </div>

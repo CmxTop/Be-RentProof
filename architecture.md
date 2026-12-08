@@ -28,12 +28,12 @@ The frontend is a Vite + React + TypeScript app. For this setup phase, it includ
 - page shells for the main product surfaces described in the README
 - reusable UI components and content data to keep the presentation modular
 
-Planned application routes:
+Application routes (all built):
 
 - `/` landing page
 - `/tenant` tenant dashboard
 - `/landlord` landlord dashboard
-- `/profile/:tenantId` public rent history profile
+- `/profile/:propertyCode` public rent history profile
 - `/property/setup` landlord property registration flow
 
 ### Backend
@@ -57,9 +57,9 @@ Core entities for the MVP:
 
 - `Landlord`: profile, Stellar wallet address, managed properties
 - `Property`: address, rent amount, currency, due day, property code
-- `Tenant`: display identity, linked properties, wallet address
+- `Tenant`: display identity, linked property (one at a time in the current schema), wallet address
 - `RentPayment`: transaction hash, amount, asset, timestamp, memo, status
-- `RentHistoryProfile`: derived tenant-facing summary across one or more properties
+- `RentHistoryProfile`: derived, per-property summary of a property's indexed on-chain payments (not a stored table — reconstructed from `RentPayment` rows on each request). Each tenant is currently linked to one property at a time, so there is no cross-property aggregated view yet; a tenant who has rented through RentProof before shares one profile link per property.
 
 Off-chain storage keeps metadata and presentation details. On-chain data remains the source of truth for payment verification.
 
@@ -76,7 +76,7 @@ Off-chain storage keeps metadata and presentation details. On-chain data remains
 ## Folder Guide
 
 ```text
-RentProff/
+RentProof/
 |-- architecture.md
 |-- package.json
 |-- frontend/
@@ -84,13 +84,18 @@ RentProff/
 |   |-- src/
 |   |   |-- components/
 |   |   |-- data/
+|   |   |-- hooks/
+|   |   |-- lib/
 |   |   |-- pages/
 |   |   `-- styles/
 `-- backend/
     `-- src/
+        |-- db/
         |-- lib/
+        |-- middleware/
         |-- routes/
-        `-- stellar/
+        |-- stellar/
+        `-- types/
 ```
 
 ## Implementation Notes
@@ -103,6 +108,7 @@ RentProff/
 
 ## Next Build Steps
 
+- let a tenant link to more than one property over time and build an aggregated, cross-property Rent History Profile (currently one property per tenant, one profile per property)
 - move off-chain storage from SQLite to PostgreSQL for concurrent/production use
 - late payment detection/flagging and reminder notifications
 - mainnet support once the Testnet flow has been exercised further
