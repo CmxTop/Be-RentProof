@@ -45,7 +45,19 @@ export type PropertyWithPaymentCount = {
   due_day: number;
   payment_count: number;
 };
-export type Tenant = { id: string; displayName: string };
+export type Tenant = { id: string; displayName: string; tenantCode: string };
+export type LinkedProperty = {
+  property_code: string;
+  address: string;
+  rent_amount: string;
+  currency: 'USDC' | 'XLM';
+};
+export type TenantDetails = {
+  id: string;
+  display_name: string;
+  tenant_code: string;
+  properties: LinkedProperty[];
+};
 export type RentPayment = {
   transaction_hash: string;
   amount: string;
@@ -54,6 +66,10 @@ export type RentPayment = {
   status: string;
 };
 export type ProfileResponse = { property: Record<string, unknown>; payments: RentPayment[] };
+export type TenantProfileResponse = {
+  tenant: { displayName: string; tenantCode: string };
+  properties: Array<{ property: Record<string, unknown>; payments: RentPayment[] }>;
+};
 
 export const api = {
   getAuthChallenge: (walletAddress: string) =>
@@ -87,7 +103,12 @@ export const api = {
       body: JSON.stringify({ propertyCode }),
     }),
 
+  getTenant: (tenantId: string) => request<TenantDetails>(`/api/tenants/${tenantId}`),
+
   getProfile: (propertyCode: string) => request<ProfileResponse>(`/api/profile/${propertyCode}`),
+
+  getTenantProfile: (tenantCode: string) =>
+    request<TenantProfileResponse>(`/api/profile/tenant/${tenantCode}`),
 
   buildPayment: (sourceAccount: string, propertyCode: string) =>
     request<{ xdr: string; networkPassphrase: string }>('/api/payments/build', {

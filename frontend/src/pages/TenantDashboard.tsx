@@ -1,27 +1,51 @@
-import { FormEvent, useState } from 'react';
+import { FormEvent, useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
-import { api } from '../lib/api';
+import { api, LinkedProperty } from '../lib/api';
 import { connectFreighter, signWithFreighter } from '../lib/stellar';
+import { getTenantIdentity, setTenantIdentity, TenantIdentity } from '../lib/tenantIdentity';
 
 export function TenantDashboard() {
+  const [identity, setIdentityState] = useState<TenantIdentity | null>(() => getTenantIdentity());
+  const [properties, setProperties] = useState<LinkedProperty[] | null>(null);
+  const [error, setError] = useState<string | null>(null);
+  const [loading, setLoading] = useState(false);
+
   const [displayName, setDisplayName] = useState('');
   const [propertyCode, setPropertyCode] = useState('');
-  const [tenantId, setTenantId] = useState<string | null>(null);
-  const [linkedCode, setLinkedCode] = useState<string | null>(null);
-  const [error, setError] = useState<string | null>(null);
   const [submitting, setSubmitting] = useState(false);
-  const [paying, setPaying] = useState(false);
-  const [paymentResult, setPaymentResult] = useState<string | null>(null);
 
-  const handleLink = async (event: FormEvent) => {
+  const [newPropertyCode, setNewPropertyCode] = useState('');
+  const [linking, setLinking] = useState(false);
+
+  const [payingCode, setPayingCode] = useState<string | null>(null);
+  const [paymentResults, setPaymentResults] = useState<Record<string, string>>({});
+
+  const refreshProperties = async (tenantId: string) => {
+    setLoading(true);
+    try {
+      const details = await api.getTenant(tenantId);
+      setProperties(details.properties);
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'Something went wrong');
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  useEffect(() => {
+    if (identity) refreshProperties(identity.tenantId);
+  }, [identity?.tenantId]);
+
+  const handleInitialLink = async (event: FormEvent) => {
     event.preventDefault();
     setError(null);
     setSubmitting(true);
     try {
-      const id = tenantId ?? (await api.createTenant(displayName)).id;
-      setTenantId(id);
-      await api.linkTenantToProperty(id, propertyCode);
-      setLinkedCode(propertyCode);
+      const tenant = await api.createTenant(displayName);
+      await api.linkTenantToProperty(tenant.id, propertyCode);
+      const newIdentity: TenantIdentity = { tenantId: tenant.id, tenantCode: tenant.tenantCode, displayName };
+      setTenantIdentity(newIdentity);
+      setIdentityState(newIdentity);
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Something went wrong');
     } finally {
@@ -29,73 +53,68 @@ export function TenantDashboard() {
     }
   };
 
-  const payWithFreighter = async () => {
-    if (!linkedCode) return;
+  const handleLinkAnother = async (event: FormEvent) => {
+    event.preventDefault();
+    if (!identity) return;
     setError(null);
-    setPaying(true);
+    setLinking(true);
+    try {
+      await api.linkTenantToProperty(identity.tenantId, newPropertyCode);
+      setNewPropertyCode('');
+      await refreshProperties(identity.tenantId);
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'Something went wrong');
+    } finally {
+      setLinking(false);
+    }
+  };
+
+  const payWithFreighter = async (code: string) => {
+    setError(null);
+    setPayingCode(code);
     try {
       const address = await connectFreighter();
-      const { xdr, networkPassphrase } = await api.buildPayment(address, linkedCode);
+      const { xdr, networkPassphrase } = await api.buildPayment(address, code);
       const signedXdr = await signWithFreighter(xdr, networkPassphrase);
       const { transactionHash } = await api.submitPayment(signedXdr);
-      setPaymentResult(transactionHash);
+      setPaymentResults((prev) => ({ ...prev, [code]: transactionHash }));
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Payment failed');
     } finally {
-      setPaying(false);
+      setPayingCode(null);
     }
   };
 
-  const payWithDemoAccount = async () => {
-    if (!linkedCode) return;
+  const payWithDemoAccount = async (code: string) => {
     setError(null);
-    setPaying(true);
+    setPayingCode(code);
     try {
-      const { transactionHash } = await api.demoPay(linkedCode);
-      setPaymentResult(transactionHash);
+      const { transactionHash } = await api.demoPay(code);
+      setPaymentResults((prev) => ({ ...prev, [code]: transactionHash }));
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Demo payment failed');
     } finally {
-      setPaying(false);
+      setPayingCode(null);
     }
   };
 
-  if (linkedCode) {
+  if (!identity) {
     return (
       <section>
         <h1>Tenant Dashboard</h1>
-        <p>You're linked to property {linkedCode}.</p>
-
-        {paymentResult ? (
-          <div>
-            <p>Payment submitted on Stellar Testnet.</p>
-            <p>
-              <a
-                href={`https://stellar.expert/explorer/testnet/tx/${paymentResult}`}
-                target="_blank"
-                rel="noreferrer"
-              >
-                View transaction
-              </a>
-            </p>
-            <p>
-              It may take a few seconds to show up on your{' '}
-              <Link to={`/profile/${linkedCode}`}>Rent History Profile</Link> while it's indexed.
-            </p>
-          </div>
-        ) : (
-          <div>
-            <button type="button" onClick={payWithFreighter} disabled={paying}>
-              {paying ? 'Paying…' : 'Pay rent with Freighter'}
-            </button>
-            <p>
-              Don't have Freighter installed?{' '}
-              <button type="button" onClick={payWithDemoAccount} disabled={paying}>
-                {paying ? 'Paying…' : 'Pay with a demo Testnet account'}
-              </button>
-            </p>
-          </div>
-        )}
+        <form onSubmit={handleInitialLink}>
+          <label>
+            Your name
+            <input value={displayName} onChange={(e) => setDisplayName(e.target.value)} required />
+          </label>
+          <label>
+            Property code
+            <input value={propertyCode} onChange={(e) => setPropertyCode(e.target.value)} required />
+          </label>
+          <button type="submit" disabled={submitting}>
+            {submitting ? 'Linking…' : 'Link to property'}
+          </button>
+        </form>
         {error && <p role="alert">{error}</p>}
       </section>
     );
@@ -104,20 +123,65 @@ export function TenantDashboard() {
   return (
     <section>
       <h1>Tenant Dashboard</h1>
-      <form onSubmit={handleLink}>
+      <p>
+        Your Rent History Profile (share this with a future landlord):{' '}
+        <Link to={`/profile/tenant/${identity.tenantCode}`}>/profile/tenant/{identity.tenantCode}</Link>
+      </p>
+
+      {loading && <p>Loading…</p>}
+      {error && <p role="alert">{error}</p>}
+
+      {properties && properties.length > 0 && (
+        <ul>
+          {properties.map((property) => (
+            <li key={property.property_code}>
+              <p>
+                {property.address} — {property.rent_amount} {property.currency}
+              </p>
+              {paymentResults[property.property_code] ? (
+                <p>
+                  Payment submitted.{' '}
+                  <a
+                    href={`https://stellar.expert/explorer/testnet/tx/${paymentResults[property.property_code]}`}
+                    target="_blank"
+                    rel="noreferrer"
+                  >
+                    View transaction
+                  </a>{' '}
+                  · <Link to={`/profile/${property.property_code}`}>Property profile</Link>
+                </p>
+              ) : (
+                <p>
+                  <button
+                    type="button"
+                    onClick={() => payWithFreighter(property.property_code)}
+                    disabled={payingCode === property.property_code}
+                  >
+                    {payingCode === property.property_code ? 'Paying…' : 'Pay rent with Freighter'}
+                  </button>{' '}
+                  <button
+                    type="button"
+                    onClick={() => payWithDemoAccount(property.property_code)}
+                    disabled={payingCode === property.property_code}
+                  >
+                    {payingCode === property.property_code ? 'Paying…' : 'Pay with a demo Testnet account'}
+                  </button>
+                </p>
+              )}
+            </li>
+          ))}
+        </ul>
+      )}
+
+      <form onSubmit={handleLinkAnother}>
         <label>
-          Your name
-          <input value={displayName} onChange={(e) => setDisplayName(e.target.value)} required />
+          Link another property
+          <input value={newPropertyCode} onChange={(e) => setNewPropertyCode(e.target.value)} required />
         </label>
-        <label>
-          Property code
-          <input value={propertyCode} onChange={(e) => setPropertyCode(e.target.value)} required />
-        </label>
-        <button type="submit" disabled={submitting}>
-          {submitting ? 'Linking…' : 'Link to property'}
+        <button type="submit" disabled={linking}>
+          {linking ? 'Linking…' : 'Link property'}
         </button>
       </form>
-      {error && <p role="alert">{error}</p>}
     </section>
   );
 }

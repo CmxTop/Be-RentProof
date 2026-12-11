@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react';
 import { useParams } from 'react-router-dom';
+import { PaymentsTable } from '../components/PaymentsTable';
 import { api, ProfileResponse } from '../lib/api';
 
 export function RentHistoryProfile() {
@@ -37,40 +38,7 @@ export function RentHistoryProfile() {
     <section>
       <h1>Rent History Profile</h1>
       <p>Property code: {propertyCode}</p>
-      {profile.payments.length === 0 ? (
-        <p>No on-chain payments indexed yet.</p>
-      ) : (
-        <table>
-          <thead>
-            <tr>
-              <th>Date</th>
-              <th>Amount</th>
-              <th>Asset</th>
-              <th>Status</th>
-              <th>Transaction</th>
-            </tr>
-          </thead>
-          <tbody>
-            {profile.payments.map((payment) => (
-              <tr key={payment.transaction_hash}>
-                <td>{payment.paid_at}</td>
-                <td>{payment.amount}</td>
-                <td>{payment.asset}</td>
-                <td>{payment.status}</td>
-                <td>
-                  <a
-                    href={`https://stellar.expert/explorer/testnet/tx/${payment.transaction_hash}`}
-                    target="_blank"
-                    rel="noreferrer"
-                  >
-                    View
-                  </a>
-                </td>
-              </tr>
-            ))}
-          </tbody>
-        </table>
-      )}
+      <PaymentsTable payments={profile.payments} />
     </section>
   );
 }
