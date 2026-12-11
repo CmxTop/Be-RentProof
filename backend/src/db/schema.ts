@@ -22,9 +22,17 @@ export const runMigrations = (db: Database.Database): void => {
     CREATE TABLE IF NOT EXISTS tenants (
       id TEXT PRIMARY KEY,
       display_name TEXT NOT NULL,
+      tenant_code TEXT NOT NULL UNIQUE,
       wallet_address TEXT,
-      property_id TEXT REFERENCES properties(id),
       created_at TEXT NOT NULL DEFAULT (datetime('now'))
+    );
+
+    CREATE TABLE IF NOT EXISTS tenant_property_links (
+      id TEXT PRIMARY KEY,
+      tenant_id TEXT NOT NULL REFERENCES tenants(id),
+      property_id TEXT NOT NULL REFERENCES properties(id),
+      linked_at TEXT NOT NULL DEFAULT (datetime('now')),
+      UNIQUE (tenant_id, property_id)
     );
 
     CREATE TABLE IF NOT EXISTS rent_payments (

@@ -4,7 +4,8 @@ const CODE_LENGTH = 6;
 export const MEMO_PREFIX = 'RP:';
 export const MEMO_MAX_BYTES = 28; // Stellar MEMO_TEXT limit
 
-export const generatePropertyCode = (): string => {
+/** Generic short-code generator: used for both property codes and tenant codes. */
+export const generateShortCode = (): string => {
   let code = '';
   for (let i = 0; i < CODE_LENGTH; i += 1) {
     code += ALPHABET[Math.floor(Math.random() * ALPHABET.length)];
