@@ -3,7 +3,7 @@ import type Database from 'better-sqlite3';
 import { randomUUID } from 'node:crypto';
 import { z } from 'zod';
 import { requireAuth } from '../middleware/requireAuth';
-import { generatePropertyCode } from '../lib/propertyCode';
+import { generateShortCode } from '../lib/propertyCode';
 
 const createPropertySchema = z.object({
   address: z.string().min(1),
@@ -28,10 +28,10 @@ export const createPropertiesRouter = (db: Database.Database): Router => {
     const { address, rentAmount, currency, dueDay } = parsed.data;
     const landlordId = req.landlord!.id;
 
-    let propertyCode = generatePropertyCode();
+    let propertyCode = generateShortCode();
     const existing = db.prepare('SELECT 1 FROM properties WHERE property_code = ?');
     while (existing.get(propertyCode)) {
-      propertyCode = generatePropertyCode();
+      propertyCode = generateShortCode();
     }
 
     const id = randomUUID();

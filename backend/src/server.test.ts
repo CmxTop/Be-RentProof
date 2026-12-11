@@ -118,6 +118,80 @@ describe('wallet-signature auth', () => {
   });
 });
 
+describe('multi-property tenant linking + aggregated profile', () => {
+  it('creates a tenant with a 6-character tenant code', async () => {
+    const res = await postJson('/api/tenants', { displayName: 'Demo Tenant' });
+    const tenant = await json(res);
+    expect(tenant.tenantCode).toHaveLength(6);
+  });
+
+  it('links a tenant to two different properties and lists both', async () => {
+    const landlord = await signInAsLandlord(Keypair.random());
+    const makeProperty = async (address: string) => {
+      const res = await fetch(`${baseUrl}/api/properties`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', ...authHeader(landlord.token) },
+        body: JSON.stringify({ address, rentAmount: '100', currency: 'XLM', dueDay: 1 }),
+      });
+      return json(res);
+    };
+
+    const propertyA = await makeProperty('Property A');
+    const propertyB = await makeProperty('Property B');
+
+    const tenant = await json(await postJson('/api/tenants', { displayName: 'Demo Tenant' }));
+    await postJson(`/api/tenants/${tenant.id}/link`, { propertyCode: propertyA.propertyCode });
+    await postJson(`/api/tenants/${tenant.id}/link`, { propertyCode: propertyB.propertyCode });
+
+    const tenantRes = await fetch(`${baseUrl}/api/tenants/${tenant.id}`);
+    const tenantBody = await json(tenantRes);
+    expect(tenantBody.properties).toHaveLength(2);
+
+    const aggregateRes = await fetch(`${baseUrl}/api/profile/tenant/${tenant.tenantCode}`);
+    expect(aggregateRes.status).toBe(200);
+    const aggregate = await json(aggregateRes);
+    expect(aggregate.properties).toHaveLength(2);
+  });
+
+  it('is idempotent when relinking the same property twice', async () => {
+    const landlord = await signInAsLandlord(Keypair.random());
+    const propertyRes = await fetch(`${baseUrl}/api/properties`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', ...authHeader(landlord.token) },
+      body: JSON.stringify({ address: 'Relink Test', rentAmount: '100', currency: 'XLM', dueDay: 1 }),
+    });
+    const property = await json(propertyRes);
+
+    const tenant = await json(await postJson('/api/tenants', { displayName: 'Demo Tenant' }));
+    const first = await postJson(`/api/tenants/${tenant.id}/link`, { propertyCode: property.propertyCode });
+    const second = await postJson(`/api/tenants/${tenant.id}/link`, { propertyCode: property.propertyCode });
+
+    expect(first.status).toBe(200);
+    expect(second.status).toBe(200);
+
+    const tenantBody = await json(await fetch(`${baseUrl}/api/tenants/${tenant.id}`));
+    expect(tenantBody.properties).toHaveLength(1);
+  });
+
+  it('404s linking a property to a tenant that does not exist', async () => {
+    const landlord = await signInAsLandlord(Keypair.random());
+    const propertyRes = await fetch(`${baseUrl}/api/properties`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', ...authHeader(landlord.token) },
+      body: JSON.stringify({ address: 'Ghost Tenant Test', rentAmount: '100', currency: 'XLM', dueDay: 1 }),
+    });
+    const property = await json(propertyRes);
+
+    const res = await postJson(`/api/tenants/${randomUUID()}/link`, { propertyCode: property.propertyCode });
+    expect(res.status).toBe(404);
+  });
+
+  it('404s the aggregated profile for an unknown tenant code', async () => {
+    const res = await fetch(`${baseUrl}/api/profile/tenant/NOPE99`);
+    expect(res.status).toBe(404);
+  });
+});
+
 describe('invalid property codes', () => {
   it('404s when linking a tenant to an unknown property code', async () => {
     const tenant = await postJson('/api/tenants', { displayName: 'Demo Tenant' });
