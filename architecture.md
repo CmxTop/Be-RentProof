@@ -33,7 +33,8 @@ Application routes (all built):
 - `/` landing page
 - `/tenant` tenant dashboard
 - `/landlord` landlord dashboard
-- `/profile/:propertyCode` public rent history profile
+- `/profile/:propertyCode` public rent history profile (one property)
+- `/profile/tenant/:tenantCode` public aggregated rent history profile (every property a tenant has linked)
 - `/property/setup` landlord property registration flow
 
 ### Backend
@@ -57,9 +58,10 @@ Core entities for the MVP:
 
 - `Landlord`: profile, Stellar wallet address, managed properties
 - `Property`: address, rent amount, currency, due day, property code
-- `Tenant`: display identity, linked property (one at a time in the current schema), wallet address
+- `Tenant`: display identity, shareable tenant code, wallet address, linked properties (many, via `TenantPropertyLink`)
+- `TenantPropertyLink`: join between a tenant and a property, timestamped by when the link was made
 - `RentPayment`: transaction hash, amount, asset, timestamp, memo, status
-- `RentHistoryProfile`: derived, per-property summary of a property's indexed on-chain payments (not a stored table — reconstructed from `RentPayment` rows on each request). Each tenant is currently linked to one property at a time, so there is no cross-property aggregated view yet; a tenant who has rented through RentProof before shares one profile link per property.
+- `RentHistoryProfile`: derived, not a stored table — reconstructed from `RentPayment` rows on each request. Comes in two forms: a per-property profile (`/profile/:propertyCode`, anyone can verify a single property's payments from the chain alone) and a per-tenant aggregate (`/profile/tenant/:tenantCode`, every property that tenant has linked, each with its own payment history) for sharing a complete rental record across more than one past rental.
 
 Off-chain storage keeps metadata and presentation details. On-chain data remains the source of truth for payment verification.
 
@@ -105,10 +107,10 @@ RentProof/
 - Landlord actions (registering a property, viewing the landlord dashboard) require proof of wallet ownership: a challenge/response signed per SEP-0053 ("Stellar Signed Message"), verified server-side against the claimed wallet's public key, exchanged for a short-lived session token. `landlordId` is never trusted from a request body — it's always derived from the verified session. Tenant linking-by-code and paying stay unauthenticated by design; the property code itself is the intended access control there, and a wallet-connect step would add friction with no real security benefit.
 - Sessions are stateless HMAC-signed tokens, not a DB-backed session table — simple for an MVP, at the cost of every session invalidating on a backend restart (reconnecting is a two-click action, so this is an accepted tradeoff, not a bug).
 - Horizon indexing uses a live SSE stream per landlord wallet (`backend/src/stellar/liveIndexer.ts`), not interval polling — a payment typically shows up on the Rent History Profile within a second or two of confirmation. A new landlord gets a one-time REST backfill before its stream opens, so payments made before the backend ever saw that wallet still get caught. A lightweight periodic pass (every 15s) opens streams for any landlord first seen since startup, rather than hooking directly into landlord creation.
+- A tenant can link to any number of properties over time (`tenant_property_links`, a join table — relinking the same property twice is a no-op, not an error) and gets one shareable `tenant_code` whose aggregate profile (`backend/src/lib/tenantProfile.ts`) covers all of them, alongside each property's own standalone profile. There is still no per-payment tenant attribution — the aggregate is the union of payments across whichever properties a tenant has linked, which is sufficient for the "share my whole rental history" use case without needing to track which tenant made which individual payment.
 
 ## Next Build Steps
 
-- let a tenant link to more than one property over time and build an aggregated, cross-property Rent History Profile (currently one property per tenant, one profile per property)
 - move off-chain storage from SQLite to PostgreSQL for concurrent/production use
 - late payment detection/flagging and reminder notifications
 - mainnet support once the Testnet flow has been exercised further

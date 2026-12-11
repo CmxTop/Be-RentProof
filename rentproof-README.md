@@ -36,9 +36,9 @@ RentProof is a simple web app where every rent payment goes through Stellar — 
 2. A tenant links to the property using a unique property code
 3. The tenant pays rent monthly through RentProof via USDC or XLM on Stellar
 4. Every payment is recorded on-chain — timestamped, immutable, tied to the property
-5. After a few months, the tenant has a **Rent History Profile** for that property: a shareable public link showing their complete, verified payment record for that rental
+5. After a few months, the tenant has a **Rent History Profile**: a shareable public link showing their complete, verified payment record — and if they've rented through RentProof before, one combined link covering every property, not just the current one
 
-When applying for a new apartment, the tenant shares that link (or, across past rentals, several links — one per property). The new landlord clicks through, sees the full history, and can verify every single transaction directly on the Stellar blockchain. No middleman. No document forgery possible. No need to call the previous landlord.
+When applying for a new apartment, the tenant shares that link. The new landlord clicks through, sees the full history across every past rental, and can verify every single transaction directly on the Stellar blockchain. No middleman. No document forgery possible. No need to call the previous landlord.
 
 ---
 
@@ -47,18 +47,23 @@ When applying for a new apartment, the tenant shares that link (or, across past 
 **This is the product. Everything else exists to generate it.**
 
 ```
-Property code: WD8PY2
+Tenant: J. Rivera
 ──────────────────────────────────────────────────
+Unit 3, Harbor View Close
  Date        Amount   Asset   Status      Tx
- 2025-01-05  500      USDC    confirmed   View →
  2025-02-05  500      USDC    confirmed   View →
  2025-03-05  500      USDC    confirmed   View →
+ ...
+
+14B Riverside Apartments
+ Date        Amount   Asset   Status      Tx
+ 2024-01-05  500      USDC    confirmed   View →
  ...
 ──────────────────────────────────────────────────
 Every row links straight to the Stellar transaction.
 ```
 
-Each property a tenant pays rent on through RentProof gets its own verifiable profile link: every on-chain payment for that property, in order, each one checkable against the Stellar ledger itself. A tenant who has paid reliably for two years can walk into any rental negotiation with that link (or, having rented through RentProof before, more than one) and immediately change the dynamic. Instead of begging a landlord to trust them, they have proof. The landlord can reduce the upfront requirement. The tenant gets a fair shot.
+Every property a tenant pays rent on through RentProof gets its own verifiable profile link, and once they've rented through RentProof more than once, one combined link aggregates all of it — every property, every payment, each one checkable against the Stellar ledger itself. A tenant who has paid reliably for two years can walk into any rental negotiation with that link and immediately change the dynamic. Instead of begging a landlord to trust them, they have proof. The landlord can reduce the upfront requirement. The tenant gets a fair shot.
 
 **This is what a rental credit system looks like when it's built on a public blockchain instead of a private database.**
 
@@ -86,9 +91,9 @@ A tenant's Rent History Profile is only worth sharing if it can't be faked. Stel
 | Tenant Linking | Tenants connect to a property via a shareable property code. |
 | Monthly Rent Payment | Tenants pay via USDC/XLM. Payment goes directly to landlord's wallet. |
 | On-chain Receipt | Every payment logged on Stellar with timestamp, amount, and property reference. |
-| Rent History Profile | Public, shareable page listing a property's verified on-chain payments, each linking to its Stellar transaction. |
+| Rent History Profile | Public, shareable page listing verified on-chain payments, each linking to its Stellar transaction — per property, or aggregated across every property a tenant has linked. |
 | Landlord Dashboard | Payment status per property at a glance. |
-| Tenant Dashboard | Link to a property by code and pay rent on Stellar from there. |
+| Tenant Dashboard | Link to any number of properties by code, pay rent on Stellar from there, and share one combined profile link. |
 
 ---
 
@@ -144,10 +149,10 @@ Try the flow:
 
 1. Go to `/property/setup` and click **Connect Wallet** — this requires the [Freighter](https://www.freighter.app/) browser extension set to Testnet. You'll sign a plain text message (no transaction, no funds moved) proving you control that wallet; the backend verifies the signature before letting you register anything under it. There's no demo-mode shortcut for this step by design — faking wallet ownership would defeat the point. Once connected, register a property. **The landlord's wallet address must already exist on Testnet** (e.g. funded via [Friendbot](https://friendbot.stellar.org/)) — Stellar payment operations require the destination account to exist.
    - If you register the property with **USDC**, both the landlord and tenant accounts also need a **trustline** to the [Testnet USDC issuer](https://developers.circle.com/stablecoins/usdc-contract-addresses) (`GBBD47IF6LWK7P7MDEVSCWR7DPUWV3NY3DTQEVFL4NAT4AQH3ZLLFLA5`) before either side can hold or receive it — add the asset in Freighter, or see Circle's [trustline quickstart](https://developers.circle.com/stablecoins/quickstarts/setup-usdc-trustline-stellar). Pick **XLM** to skip this step entirely.
-2. Copy the generated property code.
-3. Go to `/tenant`, link to the property with that code.
+2. Copy the generated property code. Repeat step 1 to register a second property too, if you want to try linking more than one.
+3. Go to `/tenant`, link to the property with that code. You can keep linking more properties from the same dashboard afterward — nothing here needs Freighter or wallet signing, a tenant is just a name plus whichever property codes they've been given.
 4. Pay with Freighter (Testnet), or use the "pay with a demo Testnet account" fallback if you don't have the extension installed — the demo fallback always pays a small fixed amount in XLM (Friendbot doesn't grant a USDC trustline), regardless of the property's configured currency.
-5. Open `/profile/:propertyCode` — the payment appears within a second or two, once the backend's live Horizon stream picks it up.
+5. Open `/profile/:propertyCode` — the payment appears within a second or two, once the backend's live Horizon stream picks it up. The Tenant Dashboard also shows `/profile/tenant/:tenantCode`, one link aggregating every property that tenant has linked.
 
 Run backend tests with `npm run test --workspace backend`.
 
@@ -159,14 +164,19 @@ Run backend tests with `npm run test --workspace backend`.
 rentproof/
 ├── frontend/
 │   ├── src/
+│   │   ├── components/
+│   │   │   └── PaymentsTable.tsx        # Shared by both profile pages
 │   │   ├── pages/
-│   │   │   ├── TenantDashboard.tsx      # Link to a property, pay rent
-│   │   │   ├── LandlordDashboard.tsx    # View properties + payments received
-│   │   │   ├── RentHistoryProfile.tsx   # The shareable public profile
-│   │   │   └── PropertySetup.tsx        # Register a property, get a code
+│   │   │   ├── TenantDashboard.tsx          # Link to properties, pay rent
+│   │   │   ├── LandlordDashboard.tsx        # View properties + payments received
+│   │   │   ├── RentHistoryProfile.tsx       # Shareable profile, one property
+│   │   │   ├── TenantRentHistoryProfile.tsx # Shareable profile, aggregated across all
+│   │   │   └── PropertySetup.tsx            # Register a property, get a code
 │   │   ├── lib/
 │   │   │   ├── api.ts                   # Backend fetch wrapper
-│   │   │   └── stellar.ts               # Freighter connect/sign helpers
+│   │   │   ├── stellar.ts               # Freighter connect/sign helpers
+│   │   │   ├── session.ts               # Landlord wallet session (localStorage)
+│   │   │   └── tenantIdentity.ts        # Tenant identity (localStorage)
 │   │   └── router.tsx
 ├── backend/
 │   ├── src/
@@ -174,7 +184,8 @@ rentproof/
 │   │   │   ├── schema.ts                # SQLite table definitions
 │   │   │   └── client.ts
 │   │   ├── lib/
-│   │   │   └── stellarMessage.ts        # SEP-53 signature verification
+│   │   │   ├── stellarMessage.ts        # SEP-53 signature verification
+│   │   │   └── tenantProfile.ts         # Aggregate a tenant's linked properties
 │   │   ├── middleware/
 │   │   │   └── requireAuth.ts           # Bearer session token -> req.landlord
 │   │   ├── stellar/
@@ -205,7 +216,7 @@ rentproof/
 - [x] Tenant dashboard
 - [x] Public Rent History Profile page
 - [x] Landlord dashboard
-- [ ] Multi-property tenant linking with an aggregated, cross-property Rent History Profile
+- [x] Multi-property tenant linking with an aggregated, cross-property Rent History Profile
 - [ ] Mainnet support
 - [ ] Late payment detection and flagging
 - [ ] WhatsApp/SMS rent reminders
